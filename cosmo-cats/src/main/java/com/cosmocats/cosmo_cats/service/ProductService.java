@@ -46,9 +46,9 @@ public class ProductService {
             throw new InvalidPageRequestException("Parameter 'size' must be between 1 and 100.");
         }
 
-        // Сортуємо за назвою, щоб порядок не мінявся між запитами
+        // Сортуємо за назвою, а при однакових назвах за id: порядок стабільний завжди
         List<Product> all = products.values().stream()
-                .sorted(Comparator.comparing(Product::name))
+                .sorted(Comparator.comparing(Product::name).thenComparing(Product::id))
                 .toList();
 
         // long, бо page * size у звичайному int може переповнитися
