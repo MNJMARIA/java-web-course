@@ -23,6 +23,10 @@ public class ProductService {
 
     // synchronized: поки один запит виконує метод, інші чекають
     public synchronized Product create(Product product) {
+        // id не повинен повторюватись, інакше put мовчки замінив би наявний продукт
+        if (products.containsKey(product.id())) {
+            throw new ProductAlreadyExistsException(product.id());
+        }
         checkNameIsFree(product.name(), null);
         products.put(product.id(), product);
         return product;
