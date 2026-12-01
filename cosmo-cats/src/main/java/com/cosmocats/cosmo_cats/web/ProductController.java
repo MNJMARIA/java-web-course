@@ -6,6 +6,9 @@ import com.cosmocats.cosmo_cats.dto.ProductRequest;
 import com.cosmocats.cosmo_cats.dto.ProductResponse;
 import com.cosmocats.cosmo_cats.mapper.ProductMapper;
 import com.cosmocats.cosmo_cats.service.ProductService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,7 +18,7 @@ import java.net.URI;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/products")
+@RequestMapping("/api/v1/products")
 public class ProductController {
     private final ProductService productService;
     private final ProductMapper productMapper;
@@ -27,8 +30,8 @@ public class ProductController {
 
     @GetMapping
     public ProductPageResponse getProducts(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return productMapper.toPageDto(productService.findPage(page, size));
     }
 
@@ -38,7 +41,8 @@ public class ProductController {
     }
 
     @PostMapping
-    public ResponseEntity<ProductResponse> createProduct(@RequestBody ProductRequest request) {
+    public ResponseEntity<ProductResponse> createProduct(
+            @Valid @RequestBody ProductRequest request) {
         Product created = productService.create(productMapper.toDomain(request, UUID.randomUUID()));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
@@ -50,7 +54,7 @@ public class ProductController {
     @PutMapping("/{id}")
     public ResponseEntity<ProductResponse> updateProduct(
             @PathVariable UUID id,
-            @RequestBody ProductRequest request) {
+            @Valid @RequestBody ProductRequest request) {
         ProductService.UpsertResult result = productService.upsert(productMapper.toDomain(request, id));
         HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
         return ResponseEntity.status(status).body(productMapper.toDto(result.product()));
