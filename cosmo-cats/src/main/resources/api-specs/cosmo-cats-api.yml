@@ -98,6 +98,10 @@ paths:
     put:
       tags: [ Products ]
       summary: Update a product (creates it if it does not exist)
+      description: >
+        Replaces the product with the given id. If no product has this id,
+        it is created with the id taken from the path (the client chooses the id)
+        and 201 is returned.
       operationId: updateProduct
       requestBody:
         required: true
