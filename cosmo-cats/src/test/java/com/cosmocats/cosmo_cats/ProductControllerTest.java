@@ -27,17 +27,16 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(ProductController.class)  // піднімає тільки веб-шар
+@WebMvcTest(ProductController.class)
 @Import(ProductMapper.class)          // mapper не входить у веб-шар, додаємо вручну
 class ProductControllerTest {
 
     @Autowired
-    private MockMvc mockMvc;               // "фейковий Postman"
+    private MockMvc mockMvc;
 
     @MockitoBean
-    private ProductService productService; // фейковий сервіс, справжній тут не потрібен
+    private ProductService productService;
 
-    // JSON, який надсилає клієнт
     private String body(String name, String price) {
         return "{\"name\":\"" + name + "\",\"description\":\"test\",\"price\":" + price
                 + ",\"categoryId\":\"3fa85f64-5717-4562-b3fc-2c963f66afa6\"}";
@@ -96,7 +95,6 @@ class ProductControllerTest {
         verify(productService).delete(id);  // контролер справді викликав сервіс
     }
 
-    // готовий продукт для відповідей сервісу
     private Product product(UUID id) {
         return new Product(id, "Galaxy yarn", "test", new BigDecimal("19.99"),
                 UUID.fromString("3fa85f64-5717-4562-b3fc-2c963f66afa6"));

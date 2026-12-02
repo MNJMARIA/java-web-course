@@ -20,7 +20,6 @@ class ProductServiceTest {
     private ProductService service;
     private final UUID categoryId = UUID.randomUUID();
 
-    // новий порожній сервіс перед кожним тестом, щоб тести не залежали один від одного
     @BeforeEach
     void setUp() {
         service = new ProductService();
