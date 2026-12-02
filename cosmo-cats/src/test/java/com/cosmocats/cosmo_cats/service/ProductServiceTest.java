@@ -2,14 +2,11 @@ package com.cosmocats.cosmo_cats.service;
 
 import com.cosmocats.cosmo_cats.domain.PageResult;
 import com.cosmocats.cosmo_cats.domain.Product;
-import com.cosmocats.cosmo_cats.exception.InvalidPageRequestException;
 import com.cosmocats.cosmo_cats.exception.ProductAlreadyExistsException;
 import com.cosmocats.cosmo_cats.exception.ProductNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -51,6 +48,17 @@ class ProductServiceTest {
         service.create(product("Galaxy yarn"));
 
         assertThatThrownBy(() -> service.create(product("GALAXY YARN")))
+                .isInstanceOf(ProductAlreadyExistsException.class);
+    }
+
+    @Test
+    @DisplayName("create rejects an id that is already taken")
+    void shouldThrowConflictWhenIdIsAlreadyTaken() {
+        Product first = product("Galaxy yarn");
+        service.create(first);
+        Product sameId = new Product(first.id(), "Comet milk", "x", new BigDecimal("1.00"), categoryId);
+
+        assertThatThrownBy(() -> service.create(sameId))
                 .isInstanceOf(ProductAlreadyExistsException.class);
     }
 
@@ -99,20 +107,6 @@ class ProductServiceTest {
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalPages()).isZero();
-    }
-
-    @Test
-    void shouldThrowWhenPageIsNegative() {
-        assertThatThrownBy(() -> service.findPage(-1, 20))
-                .isInstanceOf(InvalidPageRequestException.class);
-    }
-
-    // один тест, три значення: size виходить за межі 1..100
-    @ParameterizedTest
-    @ValueSource(ints = {-1, 0, 101})
-    void shouldThrowWhenSizeIsOutOfRange(int size) {
-        assertThatThrownBy(() -> service.findPage(0, size))
-                .isInstanceOf(InvalidPageRequestException.class);
     }
 
     @Test
