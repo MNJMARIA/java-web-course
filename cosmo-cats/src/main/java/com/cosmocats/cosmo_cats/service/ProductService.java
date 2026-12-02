@@ -2,7 +2,6 @@ package com.cosmocats.cosmo_cats.service;
 
 import com.cosmocats.cosmo_cats.domain.PageResult;
 import com.cosmocats.cosmo_cats.domain.Product;
-import com.cosmocats.cosmo_cats.exception.InvalidPageRequestException;
 import com.cosmocats.cosmo_cats.exception.ProductAlreadyExistsException;
 import com.cosmocats.cosmo_cats.exception.ProductNotFoundException;
 import org.springframework.stereotype.Service;
@@ -24,6 +23,10 @@ public class ProductService {
 
     // synchronized: поки один запит виконує метод, інші чекають
     public synchronized Product create(Product product) {
+        // id не повинен повторюватись, інакше put мовчки замінив би наявний продукт
+        if (products.containsKey(product.id())) {
+            throw new ProductAlreadyExistsException(product.id());
+        }
         checkNameIsFree(product.name(), null);
         products.put(product.id(), product);
         return product;
@@ -38,17 +41,9 @@ public class ProductService {
     }
 
     public PageResult<Product> findPage(int page, int size) {
-        // Межі беремо з контракту: page >= 0, size від 1 до 100
-        if (page < 0) {
-            throw new InvalidPageRequestException("Parameter 'page' must be 0 or greater.");
-        }
-        if (size < 1 || size > 100) {
-            throw new InvalidPageRequestException("Parameter 'size' must be between 1 and 100.");
-        }
-
-        // Сортуємо за назвою, щоб порядок не мінявся між запитами
+        // Сортуємо за назвою, а при однакових назвах за id: порядок стабільний завжди
         List<Product> all = products.values().stream()
-                .sorted(Comparator.comparing(Product::name))
+                .sorted(Comparator.comparing(Product::name).thenComparing(Product::id))
                 .toList();
 
         // long, бо page * size у звичайному int може переповнитися
