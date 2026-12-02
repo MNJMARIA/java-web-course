@@ -2,11 +2,15 @@ package com.cosmocats.cosmo_cats.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterValidationResult;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -14,10 +18,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.net.URI;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 // Цей клас ловить винятки з усіх контролерів і перетворює їх у відповідь для клієнта
 @RestControllerAdvice
@@ -96,6 +97,30 @@ public class GlobalExceptionHandler {
         }
         return buildProblem(HttpStatus.BAD_REQUEST, "validation", "Validation failed",
                 "Request parameters are invalid.", request);
+    }
+
+    // Метод не підтримується (наприклад PATCH) -> 405
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ProblemDetail> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex,
+                                                                HttpServletRequest request) {
+        ProblemDetail problem = buildProblem(HttpStatus.METHOD_NOT_ALLOWED, "method-not-allowed",
+                "Method not allowed", ex.getMessage(), request);
+
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED);
+        // за стандартом HTTP відповідь 405 має казати, які методи дозволені (заголовок Allow)
+        Set<HttpMethod> allowed = ex.getSupportedHttpMethods();
+        if (allowed != null) {
+            response.allow(allowed.toArray(new HttpMethod[0]));
+        }
+        return response.body(problem);
+    }
+
+    // Content-Type не JSON -> 415
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ProblemDetail handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex,
+                                                    HttpServletRequest request) {
+        return buildProblem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "unsupported-media-type",
+                "Unsupported media type", ex.getMessage(), request);
     }
 
 
