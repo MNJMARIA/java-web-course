@@ -1,25 +1,45 @@
 package com.cosmocats.cosmo_cats.domain;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DomainModelTest {
+
+    private final UUID id = UUID.randomUUID();
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void shouldRejectCartItemWithQuantityBelowOne(int quantity) {
+        assertThatThrownBy(() -> new CartItem(id, quantity))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    // межа: кількість 1 ще дозволена
     @Test
-    void shouldCreateDomainObjects() {
-        UUID id = UUID.randomUUID();
-        CartItem item = new CartItem(id, 2);
+    void shouldAcceptCartItemWithQuantityOne() {
+        assertThatNoException().isThrownBy(() -> new CartItem(id, 1));
+    }
 
-        Cart cart = new Cart(id, List.of(item));
-        Order order = new Order(id, List.of(item), OrderStatus.PENDING, Instant.now());
-        Category category = new Category(id, "Yarn");
+    @Test
+    void shouldRejectOrderWithoutItems() {
+        assertThatThrownBy(() -> new Order(id, List.of(), OrderStatus.PENDING, Instant.now()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at least one item");
+    }
 
-        assertThat(cart.items()).hasSize(1);
-        assertThat(order.status()).isEqualTo(OrderStatus.PENDING);
-        assertThat(category.name()).isEqualTo("Yarn");
+    @Test
+    void shouldAcceptOrderWithOneItem() {
+        List<CartItem> items = List.of(new CartItem(id, 1));
+
+        assertThatNoException()
+                .isThrownBy(() -> new Order(id, items, OrderStatus.PENDING, Instant.now()));
     }
 }
