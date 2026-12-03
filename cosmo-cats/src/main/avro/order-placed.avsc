@@ -1,0 +1,31 @@
+{
+  "type": "record",
+  "name": "OrderPlacedEvent",
+  "namespace": "com.cosmocats.cosmo_cats.avro",
+  "doc": "Подія: замовлення оформлено",
+  "fields": [
+    { "name": "orderId", "type": "string" },
+    {
+      "name": "items",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "OrderItemEvent",
+          "fields": [
+            { "name": "productId", "type": "string" },
+            { "name": "quantity", "type": "int" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "totalAmount",
+      "type": { "type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2 }
+    },
+    {
+      "name": "catNames",
+      "type": { "type": "array", "items": "string" }
+    }
+  ]
+}
