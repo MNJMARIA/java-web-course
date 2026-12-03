@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: 003-seed-categories
       author: maria
+      context: demo
       changes:
         - insert:
             tableName: categories

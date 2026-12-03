@@ -49,3 +49,8 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// local run: enable the sample data (Yarn and Milk categories)
+tasks.named('bootRun') {
+    environment 'LIQUIBASE_CONTEXTS', 'demo'
+}
