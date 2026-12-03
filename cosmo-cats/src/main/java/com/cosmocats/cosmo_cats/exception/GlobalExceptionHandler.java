@@ -1,17 +1,20 @@
 package com.cosmocats.cosmo_cats.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.net.URI;
@@ -79,12 +82,21 @@ public class GlobalExceptionHandler {
                 "Request body is missing or is not valid JSON.", request);
     }
 
-    // Неправильні page або size -> 400
-    @ExceptionHandler(InvalidPageRequestException.class)
-    public ProblemDetail handleInvalidPage(InvalidPageRequestException ex,
-                                           HttpServletRequest request) {
+    // page або size порушують @Min/@Max -> 400
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ProblemDetail handleInvalidParameters(HandlerMethodValidationException ex,
+                                                 HttpServletRequest request) {
+        // беремо першу помилку, як у прикладі з лаби
+        for (ParameterValidationResult result : ex.getParameterValidationResults()) {
+            for (MessageSourceResolvable error : result.getResolvableErrors()) {
+                String detail = "Parameter '" + result.getMethodParameter().getParameterName()
+                        + "' " + error.getDefaultMessage() + ".";
+                return buildProblem(HttpStatus.BAD_REQUEST, "validation", "Validation failed",
+                        detail, request);
+            }
+        }
         return buildProblem(HttpStatus.BAD_REQUEST, "validation", "Validation failed",
-                ex.getMessage(), request);
+                "Request parameters are invalid.", request);
     }
 
     // Метод не підтримується (наприклад PATCH) -> 405

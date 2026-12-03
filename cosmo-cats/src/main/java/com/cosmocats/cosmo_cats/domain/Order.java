@@ -10,4 +10,9 @@ public record Order(
         OrderStatus status,
         Instant createdAt
 ) {
+    public Order {
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("Order must have at least one item.");
+        }
+    }
 }

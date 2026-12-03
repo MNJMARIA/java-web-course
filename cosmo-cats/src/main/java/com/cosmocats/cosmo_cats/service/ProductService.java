@@ -3,7 +3,6 @@ package com.cosmocats.cosmo_cats.service;
 import com.cosmocats.cosmo_cats.domain.PageResult;
 import com.cosmocats.cosmo_cats.domain.Product;
 import com.cosmocats.cosmo_cats.exception.CategoryNotFoundException;
-import com.cosmocats.cosmo_cats.exception.InvalidPageRequestException;
 import com.cosmocats.cosmo_cats.exception.ProductAlreadyExistsException;
 import com.cosmocats.cosmo_cats.exception.ProductNotFoundException;
 import com.cosmocats.cosmo_cats.repository.CategoryRepository;
@@ -39,6 +38,10 @@ public class ProductService {
     @Transactional
     public Product create(Product product) {
         CategoryEntity category = findCategory(product.categoryId());
+        // id теж має бути вільним, щоб замість помилки бази був зрозумілий 409
+        if (productRepository.findByPublicId(product.id()).isPresent()) {
+            throw new ProductAlreadyExistsException(product.id());
+        }
         checkNameIsFree(product);
 
         ProductEntity entity = new ProductEntity();
@@ -54,13 +57,6 @@ public class ProductService {
     }
 
     public PageResult<Product> findPage(int page, int size) {
-        if (page < 0) {
-            throw new InvalidPageRequestException("Parameter 'page' must be 0 or greater.");
-        }
-        if (size < 1 || size > 100) {
-            throw new InvalidPageRequestException("Parameter 'size' must be between 1 and 100.");
-        }
-
         // Spring Data приймає зсув як int, тому для величезних сторінок
         // не питаємо базу, а повертаємо порожню сторінку (баг page=2147483647 з Lab 1)
         long offset = (long) page * size;
@@ -69,7 +65,9 @@ public class ProductService {
             return new PageResult<>(List.of(), page, size, total, countPages(total, size));
         }
 
-        Page<ProductEntity> result = productRepository.findAll(PageRequest.of(page, size, Sort.by("name")));
+        // id другим ключем, щоб порядок сторінок був стабільним
+        Sort sort = Sort.by("name").and(Sort.by("id"));
+        Page<ProductEntity> result = productRepository.findAll(PageRequest.of(page, size, sort));
         List<Product> content = result.getContent().stream().map(this::toDomain).toList();
         return new PageResult<>(content, page, size, result.getTotalElements(), result.getTotalPages());
     }

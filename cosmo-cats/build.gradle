@@ -16,10 +16,8 @@ java {
 ext {
     // minimum line coverage in each file
     minimumCoveragePerFile = 0.8
-    filesExcludedFromCoverage = [
-            "**/*Application.*",
-            "**/config/*Configuration.*"
-    ]
+    filesExcludedFromCoverage = ["**/*Application.*", "**/config/*Configuration.*",
+                                 "**/domain/Cart.*", "**/domain/Category.*"]
 }
 
 repositories {

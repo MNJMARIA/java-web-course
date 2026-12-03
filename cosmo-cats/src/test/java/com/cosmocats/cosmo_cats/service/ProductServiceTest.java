@@ -3,7 +3,6 @@ package com.cosmocats.cosmo_cats.service;
 import com.cosmocats.cosmo_cats.domain.PageResult;
 import com.cosmocats.cosmo_cats.domain.Product;
 import com.cosmocats.cosmo_cats.exception.CategoryNotFoundException;
-import com.cosmocats.cosmo_cats.exception.InvalidPageRequestException;
 import com.cosmocats.cosmo_cats.exception.ProductAlreadyExistsException;
 import com.cosmocats.cosmo_cats.exception.ProductNotFoundException;
 import com.cosmocats.cosmo_cats.repository.CategoryRepository;
@@ -14,14 +13,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -29,6 +28,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -103,6 +103,17 @@ class ProductServiceTest {
         verifyNoInteractions(productRepository);
     }
 
+    @Test
+    void shouldThrowConflictWhenIdIsAlreadyTaken() {
+        Product product = product("Galaxy yarn");
+        when(categoryRepository.findByPublicId(categoryId)).thenReturn(Optional.of(categoryEntity));
+        when(productRepository.findByPublicId(product.id())).thenReturn(Optional.of(entityOf(product)));
+
+        assertThatThrownBy(() -> service.create(product))
+                .isInstanceOf(ProductAlreadyExistsException.class);
+        verify(productRepository, never()).save(any(ProductEntity.class));
+    }
+
     // ---------- findById ----------
 
     @Test
@@ -139,16 +150,27 @@ class ProductServiceTest {
     }
 
     @Test
-    void shouldThrowWhenPageIsNegative() {
-        assertThatThrownBy(() -> service.findPage(-1, 20))
-                .isInstanceOf(InvalidPageRequestException.class);
+    void shouldReturnEmptyPageWhenNoProducts() {
+        when(productRepository.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        PageResult<Product> result = service.findPage(0, 20);
+
+        assertThat(result.content()).isEmpty();
+        assertThat(result.totalPages()).isZero();
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = {-1, 0, 101})
-    void shouldThrowWhenSizeIsOutOfRange(int size) {
-        assertThatThrownBy(() -> service.findPage(0, size))
-                .isInstanceOf(InvalidPageRequestException.class);
+    // другий ключ id робить порядок стабільним, навіть коли назви однакові
+    @Test
+    void shouldSortByNameAndThenById() {
+        when(productRepository.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        service.findPage(0, 20);
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(productRepository).findAll(captor.capture());
+        assertThat(captor.getValue().getSort()).isEqualTo(Sort.by("name").and(Sort.by("id")));
     }
 
     // регресія з Lab 1: page=2147483647 давав 500
@@ -196,6 +218,18 @@ class ProductServiceTest {
         assertThat(result.product().price()).isEqualByComparingTo("25.50");
     }
 
+    @Test
+    void shouldThrowConflictWhenUpsertTakesNameOfAnotherProduct() {
+        Product renamed = product("Galaxy yarn");
+        when(categoryRepository.findByPublicId(categoryId)).thenReturn(Optional.of(categoryEntity));
+        when(productRepository.findByCategoryPublicIdAndNameIgnoreCase(categoryId, "Galaxy yarn"))
+                .thenReturn(Optional.of(entityOf(product("Galaxy yarn"))));   // інший продукт, інший id
+
+        assertThatThrownBy(() -> service.upsert(renamed))
+                .isInstanceOf(ProductAlreadyExistsException.class);
+        verify(productRepository, never()).save(any(ProductEntity.class));
+    }
+
     // ---------- delete ----------
 
     @Test
@@ -205,5 +239,17 @@ class ProductServiceTest {
         service.delete(id);
 
         verify(productRepository).deleteByPublicId(id);
+    }
+
+    @Test
+    @DisplayName("delete is idempotent: deleting a missing product does not fail")
+    void shouldNotFailWhenDeletingMissingProduct() {
+        UUID missingId = UUID.randomUUID();
+
+        assertThatNoException().isThrownBy(() -> service.delete(missingId));
+
+        // сервіс не перевіряє наявність продукту наперед, а просто просить базу видалити
+        verify(productRepository).deleteByPublicId(missingId);
+        verifyNoMoreInteractions(productRepository);
     }
 }
