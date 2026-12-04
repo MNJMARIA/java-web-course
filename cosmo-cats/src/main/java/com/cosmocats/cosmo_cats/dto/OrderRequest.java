@@ -7,7 +7,6 @@ import java.util.List;
 
 public record OrderRequest(
         @NotEmpty
-        @Valid
-        List<OrderItemRequest> items
+        List<@Valid OrderItemRequest> items
 ) {
 }
