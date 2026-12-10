@@ -131,6 +131,13 @@ public class GlobalExceptionHandler {
                 ex.getMessage(), request);
     }
 
+    // Функція вимкнена флагом feature.<назва>.enabled=false -> 404
+    @ExceptionHandler(FeatureNotAvailableException.class)
+    public ProblemDetail handleFeatureNotAvailable(FeatureNotAvailableException ex,
+                                                   HttpServletRequest request) {
+        return buildProblem(HttpStatus.NOT_FOUND, "feature-not-available", "Feature not available",
+                ex.getMessage(), request);
+    }
 
     // Спільний метод: збирає відповідь з полів type, title, status, detail, instance
     private ProblemDetail buildProblem(HttpStatus status, String typeSlug, String title,
